@@ -1,1 +1,1 @@
-git commit -m "Este proyecto consiste en el desarrollo de pagina web para el pronostico climatico, con HTML, CSS, Javascript y conectarlo con la API 7Timer, para obtener la información del pronostico para 7 dias siguientes"
+
