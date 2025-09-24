@@ -1,6 +1,7 @@
-let cities = [];
-let currentCity = null;
+let cities = []; // Global array to store cities
+let currentCity = null; // Global variable to store the currently selected city
 
+//Fetches weather data from the 7timer API for a given location
 async function getWeatherData(lat, lon) {
     try {
         const apiUrl = `http://www.7timer.info/bin/api.pl?lon=${lon}&lat=${lat}&product=civil&output=json`;
@@ -17,7 +18,72 @@ async function getWeatherData(lat, lon) {
     }
 }
 
+//Loads and processes the CSV file containing city coordinates.
+async function loadCitiesFromCSV() {
+    try {
+        const response = await fetch('../city_coordinates.csv');
+        const csvText = await response.text();
 
+        cities = parseCSV(csvText);
+        populateCitySelect(cities);
+        
+    } catch (error) {
+        console.error('Error al cargar el CSV:', error);
+        document.getElementById('citySelect').innerHTML = 
+            '<option value="">Error al cargar ciudades</option>';
+    }
+}
+//Parses the content of a CSV file into an array of city objects
+function parseCSV(csvText) {
+    const lines = csvText.trim().split('\n');
+    const citiesArray = [];
+    
+    const startIndex = lines[0].includes('country') || lines[0].includes('City') || lines[0].includes('latitude') ? 1 : 0;
+    
+    for (let i = startIndex; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (line) {
+            const columns = line.split(',');
+        
+            const latitude = columns[0]?.trim();
+            const longitude = columns[1]?.trim();
+            const cityName = columns[2]?.trim();
+            const countryName = columns[3]?.trim();
+            
+            if (cityName && countryName && latitude && longitude) {
+                citiesArray.push({
+                    name: cityName,
+                    country: countryName,
+                    lat: parseFloat(latitude),
+                    lon: parseFloat(longitude)
+                });
+            }
+        }
+    }
+    
+    return citiesArray;
+}
+
+//Populates the <select> element with cities sorted alphabetically.
+function populateCitySelect(cities) {
+    const select = document.getElementById('citySelect');
+    
+    select.innerHTML = '<option value="">-- Selecciona una ciudad --</option>';
+    
+
+    cities.sort((a, b) => a.name.localeCompare(b.name));
+    
+
+    cities.forEach((city, index) => {
+        const option = document.createElement('option');
+        option.value = index;
+        option.textContent = `${city.name}, ${city.country}`;
+        select.appendChild(option);
+    });
+}
+
+//Maps a weather code to the corresponding image path.
+//Returns the image path or a default image
 function getLoadWeatherImage(weatherCode) {
     console.log('Buscando imagen para código:', weatherCode); // Debug
     
@@ -38,8 +104,8 @@ function getLoadWeatherImage(weatherCode) {
         'tsrain': 'images/tsrain.png',
         'windy': 'images/windy.png',
         'fog': 'images/fog.png',
-        
-        // Variaciones con día/noche
+
+        //Variatión
         'clearday': 'images/clear.png',
         'clearnight': 'images/clear.png',        
         'pcloudyday': 'images/pcloudy.png',
@@ -74,7 +140,7 @@ function getLoadWeatherImage(weatherCode) {
     console.log('Imagen seleccionada:', imagePath); // Debug
     return imagePath;
 }
-
+// Calculates the date for a future forecast based on days from today.
 function getDateForForecast(daysFromToday) {
     const today = new Date();
     const targetDate = new Date(today);
@@ -87,7 +153,7 @@ function getDateForForecast(daysFromToday) {
     
     return targetDate.toLocaleDateString('es-ES', options);
 }
-
+// Gets the abbreviated name of the day of the week for a future date.
 function getDayName(daysFromToday) {
     const days = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
     const today = new Date();
@@ -96,7 +162,7 @@ function getDayName(daysFromToday) {
     return days[targetDate.getDay()];
 }
 
-
+//Updates, with the weather forecast for the coming days.
 function updateForecastDisplay(forecastData) {
     const forecastContainers = document.querySelectorAll('.weather-forecast');
     
@@ -139,75 +205,13 @@ function updateForecastDisplay(forecastData) {
         }
     }
 }
-
-async function loadCitiesFromCSV() {
-    try {
-        const response = await fetch('../city_coordinates.csv');
-        const csvText = await response.text();
-
-        cities = parseCSV(csvText);
-        populateCitySelect(cities);
-        
-    } catch (error) {
-        console.error('Error al cargar el CSV:', error);
-        document.getElementById('citySelect').innerHTML = 
-            '<option value="">Error al cargar ciudades</option>';
-    }
-}
-
-function parseCSV(csvText) {
-    const lines = csvText.trim().split('\n');
-    const citiesArray = [];
-    
-    const startIndex = lines[0].includes('country') || lines[0].includes('City') || lines[0].includes('latitude') ? 1 : 0;
-    
-    for (let i = startIndex; i < lines.length; i++) {
-        const line = lines[i].trim();
-        if (line) {
-            const columns = line.split(',');
-        
-            const latitude = columns[0]?.trim();
-            const longitude = columns[1]?.trim();
-            const cityName = columns[2]?.trim();
-            const countryName = columns[3]?.trim();
-            
-            if (cityName && countryName && latitude && longitude) {
-                citiesArray.push({
-                    name: cityName,
-                    country: countryName,
-                    lat: parseFloat(latitude),
-                    lon: parseFloat(longitude)
-                });
-            }
-        }
-    }
-    
-    return citiesArray;
-}
-
-function populateCitySelect(cities) {
-    const select = document.getElementById('citySelect');
-    
-    select.innerHTML = '<option value="">-- Selecciona una ciudad --</option>';
-    
-
-    cities.sort((a, b) => a.name.localeCompare(b.name));
-    
-
-    cities.forEach((city, index) => {
-        const option = document.createElement('option');
-        option.value = index;
-        option.textContent = `${city.name}, ${city.country}`;
-        select.appendChild(option);
-    });
-}
-
+//Calculates the timezone offset based on coordinates.
 function getTimezoneFromCoordinates(lat, lon) {
     const timezoneOffset = Math.round(lon / 15);
     return timezoneOffset;
 }
 
-
+//Gets the local time for a city based on its coordinates.
 function getCityTime(lat, lon) {
     const now = new Date();
     const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
@@ -216,7 +220,7 @@ function getCityTime(lat, lon) {
     
     return cityTime;
 }
-
+//Updates the displayed time and date in the UI.
 function updateTime(cityData = null) {
     let currentTime;
     
@@ -243,8 +247,9 @@ function updateTime(cityData = null) {
     });
     document.getElementById('date').textContent = dateString;
 }
-
-
+/**
+*Event handler for when the city selection changes in the <select> element.
+*Updates the UI with the selected city's data and forecast.*/
 document.getElementById('citySelect').addEventListener('change', async function(e) {
     const selectedIndex = e.target.value;
     const cityDisplay = document.getElementById('lat-lon');
@@ -286,7 +291,10 @@ document.getElementById('citySelect').addEventListener('change', async function(
     }
 });
 
-
+/**
+ * Event handler for when the page loads.
+ * Initializes the time and loads cities from the CSV.
+ */
 document.addEventListener('DOMContentLoaded', function() {
 
     updateTime();
